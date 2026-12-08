@@ -2,13 +2,23 @@
 <html lang="vi" class="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>QuickSync - Đồng bộ Máy tính & Điện thoại</title>
+
+    <!-- Thẻ Meta PWA chuẩn App cho iOS & Android -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="QuickSync">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M20 24h24m0 0l-6-6m6 6l-6 6M44 40H20m0 0l6 6m-6-6l6-6' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M52 68h76m0 0l-20-20m20 20l-20 20M128 112H52m0 0l20 20m-20-20l20-20' stroke='white' stroke-width='12' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- MQTT.js (WSS) cho đồng bộ thời gian thực không cần Firebase -->
-    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-    <!-- QRCode.js để tạo mã QR kết nối nhanh -->
+    <!-- MQTT.js (WSS) chạy độc lập không cần Firebase -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <!-- QRCode.js -->
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <!-- Google Fonts: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,9 +28,7 @@
             darkMode: 'class',
             theme: {
                 extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    }
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
                 }
             }
         }
@@ -30,21 +38,21 @@
         body {
             font-family: 'Inter', sans-serif;
             -webkit-tap-highlight-color: transparent;
+            padding-bottom: env(safe-area-inset-bottom);
         }
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
+        /* Ngăn iOS tự động zoom khi chạm vào ô nhập liệu */
+        @media screen and (max-width: 768px) {
+            input, textarea, select {
+                font-size: 16px !important;
+            }
         }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(156, 163, 175, 0.4);
-            border-radius: 9999px;
-        }
-        .dark ::-webkit-scrollbar-thumb {
-            background: rgba(75, 85, 99, 0.6);
-        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.4); border-radius: 9999px; }
+        .dark ::-webkit-scrollbar-thumb { background: rgba(75, 85, 99, 0.6); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
         @keyframes pulse-ring {
             0% { transform: scale(0.8); opacity: 0.85; }
             100% { transform: scale(2.2); opacity: 0; }
@@ -57,43 +65,45 @@
             background-color: #22c55e;
             animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
         }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
+        .drop-zone-active {
+            border-color: #6366f1 !important;
+            background-color: rgba(99, 102, 241, 0.08) !important;
         }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
 
-    <!-- ==================== THANH TIÊU ĐỀ TRÊN CÙNG (HEADER) ==================== -->
-    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3">
-        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+    <!-- ==================== HEADER ==================== -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
+        <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
             <!-- Logo & Trạng thái kết nối -->
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <h1 class="font-bold text-base sm:text-lg leading-tight truncate tracking-tight">QuickSync</h1>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg leading-tight truncate tracking-tight">QuickSync</h1>
+                        <span id="onlineDevicesBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            <span id="onlineDevicesText">1 thiết bị</span>
+                        </span>
+                    </div>
                     <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                         <span id="statusDot" class="relative w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0"></span>
                         <span id="statusText" class="truncate">Đang kết nối...</span>
                         <button id="headerReconnectBtn" onclick="manualReconnect()" class="hidden ml-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">
-                            Kết nối lại
+                            Thử lại
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Khu vực Mã Phòng & Điều khiển -->
-            <div class="flex items-center gap-2 shrink-0">
-                <!-- Nút Phòng & Kết nối -->
-                <button onclick="openConnectModal()" class="flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 transition active:scale-95">
+            <!-- Nút Phòng & Sáng/Tối -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button onclick="openConnectModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 transition active:scale-95">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
                     </svg>
@@ -101,8 +111,7 @@
                     <span id="headerRoomCode" class="font-mono font-bold text-xs sm:text-sm tracking-wider">------</span>
                 </button>
 
-                <!-- Nút chuyển đổi Sáng / Tối -->
-                <button onclick="toggleTheme()" title="Chuyển chế độ Sáng/Tối" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition active:scale-95">
+                <button onclick="toggleTheme()" title="Chế độ Sáng/Tối" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition active:scale-95">
                     <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
                     </svg>
@@ -114,165 +123,237 @@
         </div>
     </header>
 
-    <!-- ==================== NỘI DUNG CHÍNH (2 CỘT DESKTOP / 3 TABS MOBILE) ==================== -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-4 pb-24 lg:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-        <!-- CỘT TRÁI (DESKTOP): TAB 1 (BẢNG NHÁP) & TAB 3 (VIỆC CẦN LÀM) -->
-        <div class="lg:col-span-5 flex flex-col gap-5">
-
-            <!-- TAB 1: BẢNG NHÁP TRỰC TIẾP -->
-            <section id="tab-pad" class="tab-section flex bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-col">
-                <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                            </svg>
-                        </span>
-                        <div>
-                            <h2 class="font-semibold text-sm sm:text-base">Bảng nháp trực tiếp</h2>
-                            <p id="padSyncStatus" class="text-[11px] text-slate-400 dark:text-slate-500">Sẵn sàng đồng bộ</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="pasteToLivePad()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 transition active:scale-95">
-                            Dán nhanh
-                        </button>
-                        <button onclick="copyLivePad()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95">
-                            Sao chép
-                        </button>
-                        <button onclick="clearLivePad()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition active:scale-95">
-                            Xóa sạch
-                        </button>
-                    </div>
-                </div>
-                <div class="p-3 flex-1 flex flex-col">
-                    <textarea id="livePadInput" rows="8" placeholder="Gõ hoặc dán văn bản vào đây... Nội dung sẽ tự động đồng bộ tức thì sang thiết bị kia (đã mã hóa đầu cuối)!" class="w-full flex-1 resize-none bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition placeholder:text-slate-400 dark:placeholder:text-slate-600"></textarea>
-                    <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400 px-1 gap-2">
-                        <span id="padCharCount" class="shrink-0">0 ký tự</span>
-                        <span id="padLastUpdated" class="truncate text-right">Chưa có cập nhật</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- TAB 3: VIỆC CẦN LÀM (CHECKLIST) -->
-            <section id="tab-todos" class="tab-section hidden lg:flex bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-col">
-                <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800">
-                    <div class="flex items-center justify-between gap-2 mb-2.5">
-                        <div class="flex items-center gap-2">
-                            <span class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                </svg>
-                            </span>
-                            <div>
-                                <h2 class="font-semibold text-sm sm:text-base">Việc cần làm</h2>
-                                <p id="todoProgressText" class="text-[11px] text-slate-400 dark:text-slate-500">0 / 0 hoàn thành (0%)</p>
-                            </div>
-                        </div>
-                        <button onclick="clearCompletedTodos()" id="clearDoneBtn" class="hidden text-xs font-medium text-rose-500 hover:text-rose-600 transition">
-                            Xóa việc đã xong
-                        </button>
-                    </div>
-                    <!-- Thanh tiến độ -->
-                    <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <div id="todoProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                </div>
-
-                <!-- Form thêm việc cần làm -->
-                <form onsubmit="addTodo(event)" class="p-3 border-b border-slate-100 dark:border-slate-800 flex gap-2">
-                    <input type="text" id="todoInput" placeholder="Thêm công việc mới..." class="flex-1 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition">
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition active:scale-95 shrink-0">
-                        Thêm
-                    </button>
-                </form>
-
-                <!-- Danh sách Checklist -->
-                <div id="todoList" class="p-3 space-y-2 max-h-[340px] overflow-y-auto">
-                    <div class="text-center py-6 text-slate-400 text-sm">Chưa có công việc nào.</div>
-                </div>
-            </section>
+    <!-- ==================== THANH TAB DESKTOP (4 TABS) ==================== -->
+    <div class="hidden md:block bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4">
+        <div class="max-w-5xl mx-auto flex items-center gap-1 py-2">
+            <button onclick="switchTab('pad')" id="desk-tab-pad" class="desk-tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span>Bảng Nháp</span>
+            </button>
+            <button onclick="switchTab('notes')" id="desk-tab-notes" class="desk-tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                <span>Ghi Chú & Link</span>
+            </button>
+            <button onclick="switchTab('files')" id="desk-tab-files" class="desk-tab-btn relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                <span>Chuyển File</span>
+                <span id="deskFileBadge" class="hidden min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center">0</span>
+            </button>
+            <button onclick="switchTab('todos')" id="desk-tab-todos" class="desk-tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Việc Cần Làm</span>
+            </button>
         </div>
+    </div>
 
-        <!-- CỘT PHẢI (DESKTOP): TAB 2 - GHI CHÚ & ĐƯỜNG LINK -->
-        <section id="tab-feed" class="tab-section hidden lg:flex lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-col">
-            <!-- Header Feed -->
+    <!-- ==================== NỘI DUNG CHÍNH (4 TABS) ==================== -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 pb-24 md:pb-8">
+
+        <!-- ==================== TAB 1: BẢNG NHÁP (LIVE CLIPBOARD) ==================== -->
+        <section id="panel-pad" class="tab-panel bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
             <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-                        </svg>
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                     </span>
                     <div>
-                        <h2 class="font-semibold text-sm sm:text-base">Ghi chú & Đường link</h2>
-                        <p class="text-[11px] text-slate-400 dark:text-slate-500">Thiết bị này: <span id="currentDeviceBadge" class="font-medium text-indigo-500">Đang nhận diện...</span></p>
+                        <h2 class="font-semibold text-base">Bảng Nháp Trực Tiếp</h2>
+                        <p id="padSyncStatus" class="text-xs text-slate-400 dark:text-slate-500">Đồng bộ tức thì giữa máy tính & điện thoại</p>
                     </div>
                 </div>
-                <span id="feedCountBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 mục</span>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="pasteToLivePad()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 transition active:scale-95">
+                        Dán
+                    </button>
+                    <button onclick="copyLivePad()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95">
+                        Sao chép
+                    </button>
+                    <button onclick="clearLivePad()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition active:scale-95">
+                        Xóa
+                    </button>
+                </div>
+            </div>
+            <div class="p-4 flex-1 flex flex-col">
+                <textarea id="livePadInput" rows="12" placeholder="Gõ hoặc dán văn bản vào đây... Nội dung được mã hóa AES-GCM 256-bit và tự động đồng bộ tức thì sang thiết bị kia!" class="w-full flex-1 min-h-[280px] resize-y bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-sm sm:text-base leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition placeholder:text-slate-400 dark:placeholder:text-slate-600"></textarea>
+                <div class="mt-3 flex flex-wrap items-center justify-between text-xs text-slate-400 px-1 gap-2">
+                    <span id="padCounts">0 ký tự · 0 từ</span>
+                    <span id="padLastUpdated">Chưa có cập nhật</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: GHI CHÚ & ĐƯỜNG LINK ==================== -->
+        <section id="panel-notes" class="tab-panel hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-col">
+            <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    </span>
+                    <div>
+                        <h2 class="font-semibold text-base">Ghi Chú & Đường Link</h2>
+                        <p class="text-xs text-slate-400 dark:text-slate-500">Thiết bị này: <span id="currentDeviceBadge" class="font-medium text-indigo-500">Đang nhận diện...</span></p>
+                    </div>
+                </div>
+                <span id="notesCountBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 mục</span>
             </div>
 
-            <!-- Khung nhập ghi chú mới -->
+            <!-- Form thêm ghi chú -->
             <div class="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-                <textarea id="feedInput" rows="3" placeholder="Nhập ghi chú, đoạn code hoặc dán đường link (https://...) cần đồng bộ..." class="w-full resize-none bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition"></textarea>
+                <textarea id="noteInput" rows="3" placeholder="Nhập ghi chú, đoạn văn bản hoặc dán đường link (https://...)..." class="w-full resize-none bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition"></textarea>
                 <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <!-- Chọn thẻ phân loại -->
-                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5" id="categorySelector">
-                        <button type="button" onclick="selectCategory('Chung')" data-cat="Chung" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-indigo-600 text-white border-indigo-600">Chung</button>
-                        <button type="button" onclick="selectCategory('Link')" data-cat="Link" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">Link</button>
-                        <button type="button" onclick="selectCategory('Code')" data-cat="Code" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">Code</button>
-                        <button type="button" onclick="selectCategory('Quan trọng')" data-cat="Quan trọng" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">Quan trọng</button>
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                        <button type="button" onclick="selectNoteCategory('Công việc')" data-cat="Công việc" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-indigo-600 text-white border-indigo-600">Công việc</button>
+                        <button type="button" onclick="selectNoteCategory('Học tập')" data-cat="Học tập" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">Học tập</button>
+                        <button type="button" onclick="selectNoteCategory('Cá nhân')" data-cat="Cá nhân" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">Cá nhân</button>
+                        <button type="button" onclick="selectNoteCategory('Link')" data-cat="Link" class="cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700">Link</button>
                     </div>
-                    <!-- Nút Gửi -->
-                    <button onclick="addFeedItem()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm shadow-indigo-500/20 transition flex items-center gap-1.5 active:scale-95 ml-auto">
+                    <button onclick="addNoteItem()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm shadow-indigo-500/20 transition flex items-center gap-1.5 active:scale-95 ml-auto">
                         <span>Gửi đồng bộ</span>
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                     </button>
                 </div>
             </div>
 
-            <!-- Thanh tìm kiếm & Bộ lọc -->
+            <!-- Tìm kiếm & Bộ lọc -->
             <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
                 <div class="relative flex-1">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    <input type="text" id="searchInput" oninput="renderFeed()" placeholder="Tìm kiếm ghi chú, đường link..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100 dark:bg-slate-800/80 border-none rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                    <input type="text" id="noteSearchInput" oninput="renderNotes()" placeholder="Tìm kiếm ghi chú, đường link..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100 dark:bg-slate-800/80 border-none rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
                 </div>
                 <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                    <button onclick="setFilter('Tất cả')" data-filter="Tất cả" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition shrink-0">Tất cả</button>
-                    <button onclick="setFilter('Chung')" data-filter="Chung" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Chung</button>
-                    <button onclick="setFilter('Link')" data-filter="Link" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Link</button>
-                    <button onclick="setFilter('Code')" data-filter="Code" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Code</button>
-                    <button onclick="setFilter('Quan trọng')" data-filter="Quan trọng" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Quan trọng</button>
+                    <button onclick="setNoteFilter('Tất cả')" data-filter="Tất cả" class="note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition shrink-0">Tất cả</button>
+                    <button onclick="setNoteFilter('Công việc')" data-filter="Công việc" class="note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Công việc</button>
+                    <button onclick="setNoteFilter('Học tập')" data-filter="Học tập" class="note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Học tập</button>
+                    <button onclick="setNoteFilter('Cá nhân')" data-filter="Cá nhân" class="note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Cá nhân</button>
+                    <button onclick="setNoteFilter('Link')" data-filter="Link" class="note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">Link</button>
                 </div>
             </div>
 
-            <!-- Danh sách dữ liệu Feed -->
-            <div id="feedList" class="p-4 space-y-3 flex-1 overflow-y-auto max-h-[620px]">
-                <div class="text-center py-12 text-slate-400 text-sm">
-                    Chưa có ghi chú nào trong phòng này. Hãy thử gửi một mục mới!
+            <!-- Danh sách Ghi chú -->
+            <div id="notesList" class="p-4 space-y-3 min-h-[260px]"></div>
+        </section>
+
+        <!-- ==================== TAB 3: CHUYỂN FILE (MỚI) ==================== -->
+        <section id="panel-files" class="tab-panel hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-col">
+            <!-- Header Tab Chuyển File -->
+            <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                    </span>
+                    <div>
+                        <h2 class="font-semibold text-base">Chuyển File & Hình Ảnh</h2>
+                        <p class="text-xs text-slate-400 dark:text-slate-500">Chia gói 24KB mã hóa AES-GCM · Lưu cục bộ IndexedDB</p>
+                    </div>
+                </div>
+                <button onclick="confirmClearAllFiles()" id="clearAllFilesBtn" class="hidden px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition active:scale-95">
+                    Xóa lịch sử file
+                </button>
+            </div>
+
+            <!-- Khu vực Kéo Thả & Chọn File -->
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800">
+                <div id="fileDropZone" onclick="document.getElementById('fileInput').click()" class="cursor-pointer border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 rounded-2xl p-6 sm:p-8 text-center bg-slate-50/70 dark:bg-slate-950/40 transition flex flex-col items-center justify-center gap-2.5">
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-sm sm:text-base text-slate-800 dark:text-slate-100">Kéo thả file vào đây hoặc bấm để chọn</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            Hỗ trợ nhiều file cùng lúc (Ảnh, PDF, Word, Excel, ZIP, Âm thanh, Video...) · Tối đa <span class="font-semibold text-indigo-600 dark:text-indigo-400">10 MB / file</span>
+                        </p>
+                        <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 hidden sm:block">
+                            Mẹo: Bấm <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">Ctrl + V</kbd> ngay tại tab này để gửi nhanh ảnh chụp màn hình!
+                        </p>
+                    </div>
+                    <button type="button" onclick="event.stopPropagation(); document.getElementById('fileInput').click()" class="mt-1 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm shadow-indigo-500/20 transition active:scale-95">
+                        Chọn File / Ảnh
+                    </button>
+                    <input type="file" id="fileInput" multiple class="hidden" onchange="handleFileSelect(event)">
                 </div>
             </div>
+
+            <!-- Danh sách tiến trình đang gửi / đang nhận -->
+            <div id="activeTransfersContainer" class="hidden px-4 pt-4 space-y-2.5"></div>
+
+            <!-- Danh sách File đã gửi & nhận -->
+            <div class="p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lịch sử File trong phòng</h3>
+                    <span id="filesCountBadge" class="text-xs font-medium text-slate-500 dark:text-slate-400">0 file</span>
+                </div>
+                <div id="filesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 min-h-[140px]"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: VIỆC CẦN LÀM ==================== -->
+        <section id="panel-todos" class="tab-panel hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex-col">
+            <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="font-semibold text-base">Việc Cần Làm</h2>
+                            <p id="todoProgressText" class="text-xs text-slate-400 dark:text-slate-500">0 / 0 hoàn thành (0%)</p>
+                        </div>
+                    </div>
+                    <button onclick="clearCompletedTodos()" id="clearDoneBtn" class="hidden px-3 py-1.5 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 transition">
+                        Xóa mục đã xong
+                    </button>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div id="todoProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Form thêm việc -->
+            <form onsubmit="addTodo(event)" class="p-4 border-b border-slate-100 dark:border-slate-800 flex gap-2">
+                <input type="text" id="todoInput" placeholder="Thêm công việc mới..." class="flex-1 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition">
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition active:scale-95 shrink-0">
+                    Thêm
+                </button>
+            </form>
+
+            <!-- Bộ lọc Todo -->
+            <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
+                <button onclick="setTodoFilter('all')" data-tfilter="all" class="todo-filter-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition">Tất cả</button>
+                <button onclick="setTodoFilter('active')" data-tfilter="active" class="todo-filter-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Chưa xong</button>
+                <button onclick="setTodoFilter('done')" data-tfilter="done" class="todo-filter-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Đã xong</button>
+            </div>
+
+            <!-- Danh sách Todo -->
+            <div id="todoList" class="p-4 space-y-2 min-h-[240px]"></div>
         </section>
     </main>
 
-    <!-- ==================== THANH ĐIỀU HƯỚNG DƯỚI ĐÁY (MOBILE APP NAV) ==================== -->
-    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around">
-        <button onclick="switchMobileTab('pad')" id="nav-pad" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-indigo-600 dark:text-indigo-400">
+    <!-- ==================== BOTTOM TAB BAR (MOBILE - 4 TABS) ==================== -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 py-1.5 flex items-center justify-around" style="padding-bottom: max(0.375rem, env(safe-area-inset-bottom));">
+        <button onclick="switchTab('pad')" id="mob-tab-pad" class="mob-tab-btn flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            <span class="text-[11px] font-medium">Bảng nháp</span>
+            <span class="text-[11px] font-medium">Bảng Nháp</span>
         </button>
-        <button onclick="switchMobileTab('feed')" id="nav-feed" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-slate-500 dark:text-slate-400">
+        <button onclick="switchTab('notes')" id="mob-tab-notes" class="mob-tab-btn flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-            <span class="text-[11px] font-medium">Ghi chú</span>
+            <span class="text-[11px] font-medium">Ghi Chú</span>
         </button>
-        <button onclick="switchMobileTab('todos')" id="nav-todos" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 px-4 rounded-xl text-slate-500 dark:text-slate-400">
+        <button onclick="switchTab('files')" id="mob-tab-files" class="mob-tab-btn relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition">
+            <div class="relative">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                <span id="mobFileBadge" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">0</span>
+            </div>
+            <span class="text-[11px] font-medium">Chuyển File</span>
+        </button>
+        <button onclick="switchTab('todos')" id="mob-tab-todos" class="mob-tab-btn flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span class="text-[11px] font-medium">Việc làm</span>
+            <span class="text-[11px] font-medium">Việc Làm</span>
         </button>
     </nav>
 
-    <!-- ==================== CỬA SỔ PHÒNG & KẾT NỐI ==================== -->
+    <!-- ==================== MODAL PHÒNG & KẾT NỐI ==================== -->
     <div id="connectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -281,17 +362,16 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-
             <div class="p-5 space-y-5 max-h-[84vh] overflow-y-auto">
-                <!-- Mã QR -->
+                <!-- QR Code -->
                 <div class="flex flex-col items-center text-center">
                     <div id="qrcodeContainer" class="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm mb-2.5"></div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
-                        Quét mã QR bằng điện thoại để vào ngay phòng này. Dữ liệu được mã hóa đầu cuối bằng Mã Phòng.
+                        Quét mã QR bằng điện thoại để vào ngay phòng này. Toàn bộ dữ liệu và file được mã hóa đầu cuối AES-GCM 256-bit.
                     </p>
                 </div>
 
-                <!-- Mã Phòng hiện tại -->
+                <!-- Mã Phòng -->
                 <div class="bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                     <div>
                         <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Mã phòng hiện tại</span>
@@ -299,7 +379,7 @@
                     </div>
                     <div class="flex items-center gap-1.5">
                         <button onclick="copyRoomCode()" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95">
-                            Sao chép mã
+                            Sao chép
                         </button>
                         <button onclick="generateAndSwitchRoom()" title="Tạo phòng mới" class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 transition active:scale-95">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -307,10 +387,9 @@
                     </div>
                 </div>
 
-                <!-- Nút Copy Link vào nhanh -->
                 <button onclick="copyRoomLink()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition flex items-center justify-center gap-2 active:scale-95">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                    <span>Sao chép link vào nhanh</span>
+                    <span>Sao chép đường link vào nhanh</span>
                 </button>
 
                 <!-- Tham gia phòng khác -->
@@ -324,22 +403,24 @@
                     </form>
                 </div>
 
-                <!-- Chuyển đổi Máy chủ Đồng bộ (EMQX / HiveMQ) -->
+                <!-- Chọn máy chủ MQTT -->
                 <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
                     <div class="flex items-center justify-between mb-2">
                         <label class="text-xs font-medium text-slate-500 dark:text-slate-400">Máy chủ đồng bộ (MQTT WSS):</label>
-                        <button onclick="manualReconnect()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                            Kết nối lại
-                        </button>
+                        <button onclick="manualReconnect()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Kết nối lại</button>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="selectBroker(0)" id="brokerBtn0" class="px-3 py-2 rounded-xl text-xs font-medium border transition text-left">
-                            <div class="font-semibold">EMQX (Mặc định)</div>
-                            <div class="text-[10px] opacity-75 truncate">broker.emqx.io</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="selectBroker(0)" id="brokerBtn0" class="px-2.5 py-2 rounded-xl text-xs font-medium border transition text-left">
+                            <div class="font-semibold">EMQX</div>
+                            <div class="text-[10px] opacity-75 truncate">Chính</div>
                         </button>
-                        <button type="button" onclick="selectBroker(1)" id="brokerBtn1" class="px-3 py-2 rounded-xl text-xs font-medium border transition text-left">
-                            <div class="font-semibold">HiveMQ (Dự phòng)</div>
-                            <div class="text-[10px] opacity-75 truncate">broker.hivemq.com</div>
+                        <button type="button" onclick="selectBroker(1)" id="brokerBtn1" class="px-2.5 py-2 rounded-xl text-xs font-medium border transition text-left">
+                            <div class="font-semibold">HiveMQ</div>
+                            <div class="text-[10px] opacity-75 truncate">Dự phòng 1</div>
+                        </button>
+                        <button type="button" onclick="selectBroker(2)" id="brokerBtn2" class="px-2.5 py-2 rounded-xl text-xs font-medium border transition text-left">
+                            <div class="font-semibold">Mosquitto</div>
+                            <div class="text-[10px] opacity-75 truncate">Dự phòng 2</div>
                         </button>
                     </div>
                 </div>
@@ -347,11 +428,11 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL CHỈNH SỬA GHI CHÚ ==================== -->
+    <!-- ==================== MODAL CHỈNH SỬA (GHI CHÚ / VIỆC LÀM) ==================== -->
     <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <h3 class="font-semibold text-base">Chỉnh sửa ghi chú</h3>
+                <h3 id="editModalTitle" class="font-semibold text-base">Chỉnh sửa</h3>
                 <button onclick="closeEditModal()" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -366,54 +447,195 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL XÁC NHẬN XÓA LỊCH SỬ FILE ==================== -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
+            <h3 class="font-bold text-base">Xóa toàn bộ lịch sử file?</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Các file đã lưu trong trình duyệt của phòng này sẽ bị xóa vĩnh viễn. Bạn có chắc chắn không?</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Hủy</button>
+                <button onclick="executeClearAllFiles()" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white">Xóa tất cả</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== LIGHTBOX XEM ẢNH PHÓNG TO ==================== -->
+    <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+        <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3" onclick="event.stopPropagation()">
+            <span id="lightboxTitle" class="text-sm font-medium truncate pr-4">Hình ảnh</span>
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="lightboxDownloadBtn" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    <span>Tải về</span>
+                </button>
+                <button onclick="closeLightbox()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+        </div>
+        <img id="lightboxImg" src="" alt="Xem trước" onclick="event.stopPropagation()" class="max-w-full max-h-[82vh] rounded-2xl object-contain shadow-2xl">
+    </div>
+
     <!-- ==================== THÔNG BÁO TOAST ==================== -->
     <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none items-center"></div>
 
-    <!-- ==================== LOGIC MQTT + MÃ HÓA + ĐỒNG BỘ ==================== -->
+    <!-- ==================== LOGIC CHÍNH ==================== -->
     <script>
         // ==========================================
-        // 1. CẤU HÌNH MÁY CHỦ MQTT & BIẾN TOÀN CỤC
+        // 1. CẤU HÌNH HỆ THỐNG & BIẾN TOÀN CỤC
         // ==========================================
         const BROKERS = [
             { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
-            { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' }
+            { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
+            { name: 'Mosquitto', url: 'wss://test.mosquitto.org:8081/mqtt' }
         ];
 
+        const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+        const CHUNK_SIZE = 24 * 1024;           // 24 KB mỗi gói
+        const CHUNK_DELAY_MS = 50;              // Giãn cách 50ms/gói
+
         let currentBrokerIndex = 0;
+        let brokerAttempts = 0;
         let mqttClient = null;
         let isConnected = false;
-        let failoverTried = false;
         let connectTimeoutTimer = null;
+        let heartbeatInterval = null;
+        let presenceCleanupInterval = null;
 
         let currentRoomCode = '';
-        let currentTopic = '';
-        let currentCategory = 'Chung';
-        let currentFilter = 'Tất cả';
-        let editingItemId = null;
+        let roomTopicPrefix = '';
+        let activeTab = 'pad';
+        let unreadFilesCount = 0;
+
+        let currentNoteCategory = 'Công việc';
+        let currentNoteFilter = 'Tất cả';
+        let currentTodoFilter = 'all';
+        let editContext = null; // { type: 'note'|'todo', id }
 
         let padDebounceTimer = null;
         let isLocalTyping = false;
-        const clientSessionId = 'qs_' + Math.random().toString(36).substring(2, 10);
+        const clientSessionId = 'qs_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now().toString(36);
+
+        // Danh sách thiết bị online: Map<sessionId, { device, lastSeen }>
+        const onlinePeers = new Map();
 
         // Nhận diện thiết bị
         const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
         const currentDeviceLabel = isMobileDevice ? 'Điện thoại' : 'Máy tính';
         document.getElementById('currentDeviceBadge').textContent = currentDeviceLabel;
 
-        // Trạng thái dữ liệu của phòng hiện tại (lưu cả localStorage & đồng bộ MQTT)
+        // Trạng thái dữ liệu đồng bộ (Pad, Notes, Todos)
         function createEmptyState() {
             return {
                 pad: { content: '', updatedAt: 0, device: '' },
-                notes: [],       // [{ id, content, category, device, pinned, createdAt, updatedAt }]
-                todos: [],       // [{ id, text, completed, createdAt, updatedAt }]
-                tombstones: {}   // { [id]: deletedTimestamp } để không bị khôi phục nhầm mục đã xóa
+                notes: [],
+                todos: [],
+                tombstones: {}
             };
         }
         let roomState = createEmptyState();
 
+        // Quản lý File (IndexedDB + đang gửi/nhận)
+        let savedFiles = []; // [{ id, roomCode, name, type, size, direction, device, createdAt, blob }]
+        const activeTransfers = new Map(); // Map<fileId, { id, name, size, type, direction, totalChunks, receivedCount, sentCount, chunks, missingTimer, retries }>
+        const sentChunksCache = new Map(); // Lưu tạm các gói đã gửi để phục vụ file-request-chunks
+
         // ==========================================
-        // 2. HÀM BĂM (HASH) & MÃ HÓA ĐẦU CUỐI (AES-GCM / BASE64 FALLBACK)
+        // 2. INDEXEDDB LƯU TRỮ FILE CỤC BỘ
         // ==========================================
+        const DB_NAME = 'QuickSyncFilesDB';
+        const DB_STORE = 'files';
+        let idbInstance = null;
+
+        function openFilesDB() {
+            return new Promise((resolve, reject) => {
+                if (idbInstance) return resolve(idbInstance);
+                if (!window.indexedDB) return reject(new Error('IndexedDB không được hỗ trợ'));
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(DB_STORE)) {
+                        const store = db.createObjectStore(DB_STORE, { keyPath: 'id' });
+                        store.createIndex('roomCode', 'roomCode', { unique: false });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    idbInstance = e.target.result;
+                    resolve(idbInstance);
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function dbSaveFile(fileRecord) {
+            try {
+                const db = await openFilesDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    tx.objectStore(DB_STORE).put(fileRecord);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            } catch (e) {
+                console.warn('Không thể lưu vào IndexedDB:', e);
+            }
+        }
+
+        async function dbLoadRoomFiles(roomCode) {
+            try {
+                const db = await openFilesDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readonly');
+                    const idx = tx.objectStore(DB_STORE).index('roomCode');
+                    const req = idx.getAll(roomCode);
+                    req.onsuccess = () => {
+                        const list = req.result || [];
+                        list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                        resolve(list);
+                    };
+                    req.onerror = (e) => reject(e.target.error);
+                });
+            } catch (e) {
+                console.warn('Không thể đọc IndexedDB:', e);
+                return [];
+            }
+        }
+
+        async function dbDeleteFile(id) {
+            try {
+                const db = await openFilesDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    tx.objectStore(DB_STORE).delete(id);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            } catch (e) {
+                console.warn('Lỗi xóa IndexedDB:', e);
+            }
+        }
+
+        async function dbClearRoomFiles(roomCode) {
+            try {
+                const list = await dbLoadRoomFiles(roomCode);
+                const db = await openFilesDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    const store = tx.objectStore(DB_STORE);
+                    list.forEach(item => store.delete(item.id));
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            } catch (e) {
+                console.warn('Lỗi xóa lịch sử IndexedDB:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. MÃ HÓA ĐẦU CUỐI AES-GCM 256-BIT
+        // ==========================================
+        const aesKeyCache = new Map();
+
         function simpleHash(str) {
             let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
             for (let i = 0; i < str.length; i++) {
@@ -427,27 +649,30 @@
         }
 
         async function computeRoomHash(roomCode) {
-            const input = 'quicksync_room_salt_v2_' + roomCode;
+            const input = 'quicksync_v3_room_' + roomCode;
             if (window.crypto && window.crypto.subtle) {
                 try {
-                    const data = new TextEncoder().encode(input);
-                    const hashBuf = await crypto.subtle.digest('SHA-256', data);
-                    const hashArr = Array.from(new Uint8Array(hashBuf));
-                    return hashArr.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+                    const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+                    return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 22);
                 } catch (e) {}
             }
             return simpleHash(input);
         }
 
-        async function deriveAesKey(roomCode) {
-            const enc = new TextEncoder();
-            const keyMaterial = await crypto.subtle.digest('SHA-256', enc.encode('qs_aes_key_v2_' + roomCode));
-            return crypto.subtle.importKey('raw', keyMaterial, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+        async function getAesKey(roomCode) {
+            if (aesKeyCache.has(roomCode)) return aesKeyCache.get(roomCode);
+            const keyMaterial = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('qs_aes256_v3_' + roomCode));
+            const key = await crypto.subtle.importKey('raw', keyMaterial, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+            aesKeyCache.set(roomCode, key);
+            return key;
         }
 
         function uint8ToBase64(bytes) {
             let binary = '';
-            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+            }
             return btoa(binary);
         }
 
@@ -462,23 +687,21 @@
             const jsonStr = JSON.stringify(obj);
             if (window.crypto && window.crypto.subtle) {
                 try {
-                    const key = await deriveAesKey(roomCode);
+                    const key = await getAesKey(roomCode);
                     const iv = crypto.getRandomValues(new Uint8Array(12));
                     const encoded = new TextEncoder().encode(jsonStr);
                     const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
                     return JSON.stringify({
-                        v: 2,
+                        v: 3,
                         alg: 'AES-GCM',
                         iv: uint8ToBase64(iv),
                         data: uint8ToBase64(new Uint8Array(cipherBuf))
                     });
                 } catch (e) {
-                    console.warn('AES-GCM fallback sang Base64:', e);
+                    console.warn('AES-GCM fallback:', e);
                 }
             }
-            // Dự phòng an toàn UTF-8 Base64 nếu trình duyệt không hỗ trợ crypto.subtle
-            const bytes = new TextEncoder().encode(jsonStr);
-            return JSON.stringify({ v: 2, alg: 'B64', data: uint8ToBase64(bytes) });
+            return JSON.stringify({ v: 3, alg: 'B64', data: uint8ToBase64(new TextEncoder().encode(jsonStr)) });
         }
 
         async function decryptPayload(rawStr, roomCode) {
@@ -486,31 +709,27 @@
                 const wrapper = JSON.parse(rawStr);
                 if (!wrapper || !wrapper.data) return null;
                 if (wrapper.alg === 'AES-GCM' && window.crypto && window.crypto.subtle) {
-                    const key = await deriveAesKey(roomCode);
+                    const key = await getAesKey(roomCode);
                     const iv = base64ToUint8(wrapper.iv);
                     const cipherBytes = base64ToUint8(wrapper.data);
                     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBytes);
                     return JSON.parse(new TextDecoder().decode(plainBuf));
                 } else if (wrapper.alg === 'B64') {
-                    const bytes = base64ToUint8(wrapper.data);
-                    return JSON.parse(new TextDecoder().decode(bytes));
+                    return JSON.parse(new TextDecoder().decode(base64ToUint8(wrapper.data)));
                 }
             } catch (e) {
-                console.warn('Không thể giải mã gói tin (khác mã phòng hoặc dữ liệu cũ):', e);
+                // Bỏ qua gói tin không khớp khóa mã hóa
             }
             return null;
         }
 
         // ==========================================
-        // 3. QUẢN LÝ MÃ PHÒNG & LOCALSTORAGE
+        // 4. QUẢN LÝ PHÒNG & LOCALSTORAGE
         // ==========================================
         function generateRandomRoomCode() {
-            // Bỏ O, 0, I, 1 để dễ nhập
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
             let code = '';
-            for (let i = 0; i < 6; i++) {
-                code += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
+            for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
             return code;
         }
 
@@ -518,7 +737,7 @@
             const urlParams = new URLSearchParams(window.location.search);
             const roomFromUrl = urlParams.get('room');
             let savedRoom = null;
-            try { savedRoom = localStorage.getItem('quicksync_gh_room'); } catch (e) {}
+            try { savedRoom = localStorage.getItem('quicksync_v3_room'); } catch (e) {}
 
             if (roomFromUrl && roomFromUrl.trim().length >= 3) {
                 currentRoomCode = roomFromUrl.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
@@ -532,7 +751,7 @@
         }
 
         function saveRoomCodeLocally(code) {
-            try { localStorage.setItem('quicksync_gh_room', code); } catch (e) {}
+            try { localStorage.setItem('quicksync_v3_room', code); } catch (e) {}
             try {
                 const url = new URL(window.location.href);
                 url.searchParams.set('room', code);
@@ -547,7 +766,7 @@
 
         function loadLocalState(roomCode) {
             try {
-                const raw = localStorage.getItem('quicksync_state_' + roomCode);
+                const raw = localStorage.getItem('quicksync_v3_state_' + roomCode);
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     return {
@@ -563,18 +782,15 @@
 
         function saveLocalState() {
             try {
-                localStorage.setItem('quicksync_state_' + currentRoomCode, JSON.stringify(roomState));
+                localStorage.setItem('quicksync_v3_state_' + currentRoomCode, JSON.stringify(roomState));
             } catch (e) {}
         }
 
-        // ==========================================
-        // 4. HỢP NHẤT DỮ LIỆU THÔNG MINH THEO TIMESTAMP (MERGE)
-        // ==========================================
+        // Hợp nhất dữ liệu theo timestamp
         function mergeStates(local, remote) {
             let hasRemoteChanges = false;
             const merged = createEmptyState();
 
-            // 1. Hợp nhất tombstones (mục đã xóa)
             merged.tombstones = { ...(local.tombstones || {}) };
             for (const [id, delTs] of Object.entries(remote.tombstones || {})) {
                 if (!merged.tombstones[id] || delTs > merged.tombstones[id]) {
@@ -582,7 +798,6 @@
                 }
             }
 
-            // 2. Hợp nhất Bảng Nháp (lấy bản có updatedAt mới hơn)
             if ((remote.pad?.updatedAt || 0) > (local.pad?.updatedAt || 0)) {
                 merged.pad = { ...remote.pad };
                 hasRemoteChanges = true;
@@ -590,7 +805,6 @@
                 merged.pad = { ...local.pad };
             }
 
-            // 3. Hợp nhất Danh sách (Ghi chú & Việc làm) theo id & updatedAt
             const mergeList = (localList, remoteList) => {
                 const map = new Map();
                 for (const item of localList) map.set(item.id, item);
@@ -603,7 +817,6 @@
                         hasRemoteChanges = true;
                     }
                 }
-                // Lọc bỏ các mục đã bị xóa ở thiết bị kia
                 const result = [];
                 for (const item of map.values()) {
                     const delTs = merged.tombstones[item.id] || 0;
@@ -618,12 +831,11 @@
 
             merged.notes = mergeList(local.notes || [], remote.notes || []);
             merged.todos = mergeList(local.todos || [], remote.todos || []);
-
             return { merged, hasRemoteChanges };
         }
 
         // ==========================================
-        // 5. KẾT NỐI MQTT OVER WSS & AUTO-FAILOVER
+        // 5. KẾT NỐI MQTT OVER WSS + HEARTBEAT + HANDSHAKE
         // ==========================================
         function setConnectionStatus(state, detailText) {
             const dot = document.getElementById('statusDot');
@@ -649,20 +861,65 @@
         }
 
         function updateBrokerButtonsUI() {
-            [0, 1].forEach(idx => {
+            BROKERS.forEach((_, idx) => {
                 const btn = document.getElementById('brokerBtn' + idx);
                 if (!btn) return;
                 if (idx === currentBrokerIndex) {
-                    btn.className = 'px-3 py-2 rounded-xl text-xs font-medium border transition text-left bg-indigo-50 dark:bg-indigo-500/20 border-indigo-500 text-indigo-700 dark:text-indigo-300';
+                    btn.className = 'px-2.5 py-2 rounded-xl text-xs font-medium border transition text-left bg-indigo-50 dark:bg-indigo-500/20 border-indigo-500 text-indigo-700 dark:text-indigo-300';
                 } else {
-                    btn.className = 'px-3 py-2 rounded-xl text-xs font-medium border transition text-left bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+                    btn.className = 'px-2.5 py-2 rounded-xl text-xs font-medium border transition text-left bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
                 }
             });
         }
 
+        function updateOnlineDevicesUI() {
+            const now = Date.now();
+            for (const [id, info] of onlinePeers.entries()) {
+                if (now - info.lastSeen > 26000) onlinePeers.delete(id);
+            }
+            const total = 1 + onlinePeers.size; // Bản thân + các thiết bị khác
+            document.getElementById('onlineDevicesText').textContent = `${total} thiết bị`;
+        }
+
+        async function publishTopic(subTopic, payloadObj, retain = false) {
+            if (!mqttClient || !isConnected || !roomTopicPrefix) return false;
+            try {
+                const encrypted = await encryptPayload({
+                    ...payloadObj,
+                    senderId: clientSessionId,
+                    senderDevice: currentDeviceLabel,
+                    sentAt: Date.now()
+                }, currentRoomCode);
+                mqttClient.publish(`${roomTopicPrefix}/${subTopic}`, encrypted, { qos: 1, retain });
+                return true;
+            } catch (e) {
+                console.error('Lỗi gửi MQTT:', e);
+                return false;
+            }
+        }
+
+        async function publishState(showStatus = true) {
+            saveLocalState();
+            const ok = await publishTopic('state', { type: 'sync-state', state: roomState }, true);
+            if (ok && showStatus) {
+                document.getElementById('padSyncStatus').textContent = 'Đã đồng bộ';
+            }
+        }
+
+        function startHeartbeat() {
+            clearInterval(heartbeatInterval);
+            clearInterval(presenceCleanupInterval);
+            // Gửi hello ngay khi vào phòng
+            publishTopic('presence', { type: 'hello' }, false);
+            heartbeatInterval = setInterval(() => {
+                if (isConnected) publishTopic('presence', { type: 'heartbeat' }, false);
+            }, 10000);
+            presenceCleanupInterval = setInterval(updateOnlineDevicesUI, 5000);
+        }
+
         async function connectMQTT() {
             if (typeof mqtt === 'undefined') {
-                setConnectionStatus('error', 'Mất kết nối (Không tải được thư viện MQTT)');
+                setConnectionStatus('error', 'Không tải được thư viện MQTT');
                 return;
             }
 
@@ -671,134 +928,128 @@
                 mqttClient = null;
             }
             clearTimeout(connectTimeoutTimer);
+            clearInterval(heartbeatInterval);
+            onlinePeers.clear();
+            updateOnlineDevicesUI();
 
             const roomHash = await computeRoomHash(currentRoomCode);
-            currentTopic = `quicksync_gh_v2/${roomHash}/state`;
+            roomTopicPrefix = `quicksync_v3/${roomHash}`;
 
             const broker = BROKERS[currentBrokerIndex];
             setConnectionStatus('connecting', `Đang kết nối (${broker.name})...`);
             updateBrokerButtonsUI();
 
-            // Tự động chuyển máy chủ dự phòng nếu quá 8 giây chưa kết nối được
+            // Tự động chuyển máy chủ dự phòng sau 7.5 giây nếu không kết nối được
             connectTimeoutTimer = setTimeout(() => {
-                if (!isConnected && !failoverTried) {
-                    failoverTried = true;
-                    currentBrokerIndex = (currentBrokerIndex + 1) % BROKERS.length;
-                    showToast(`Máy chủ ${broker.name} phản hồi chậm, đang chuyển sang ${BROKERS[currentBrokerIndex].name}...`, 'info');
-                    connectMQTT();
-                } else if (!isConnected) {
-                    setConnectionStatus('error', 'Mất kết nối (Máy chủ không phản hồi)');
+                if (!isConnected) {
+                    brokerAttempts++;
+                    if (brokerAttempts < BROKERS.length) {
+                        currentBrokerIndex = (currentBrokerIndex + 1) % BROKERS.length;
+                        showToast(`Chuyển sang máy chủ dự phòng ${BROKERS[currentBrokerIndex].name}...`, 'info');
+                        connectMQTT();
+                    } else {
+                        setConnectionStatus('error', 'Mất kết nối (Thử lại sau)');
+                    }
                 }
-            }, 8000);
+            }, 7500);
 
             try {
                 mqttClient = mqtt.connect(broker.url, {
                     clientId: clientSessionId + '_' + Math.floor(Math.random() * 1000),
                     clean: true,
-                    connectTimeout: 7500,
+                    connectTimeout: 7000,
                     reconnectPeriod: 4000
                 });
 
                 mqttClient.on('connect', () => {
                     clearTimeout(connectTimeoutTimer);
-                    failoverTried = false;
+                    brokerAttempts = 0;
                     setConnectionStatus('connected', `Đã kết nối (${broker.name})`);
 
-                    mqttClient.subscribe(currentTopic, { qos: 1 }, (err) => {
-                        if (err) {
-                            console.error('Lỗi subscribe:', err);
-                        } else {
-                            // Nếu máy đang có dữ liệu local, đẩy lên nhẹ sau 1.2s nếu broker trống
-                            setTimeout(() => {
-                                if (roomState.pad.updatedAt > 0 || roomState.notes.length > 0 || roomState.todos.length > 0) {
-                                    publishState(false);
-                                }
-                            }, 1200);
+                    mqttClient.subscribe(`${roomTopicPrefix}/#`, { qos: 1 }, (err) => {
+                        if (!err) {
+                            startHeartbeat();
                         }
                     });
                 });
 
                 mqttClient.on('message', async (topic, message) => {
-                    if (topic !== currentTopic) return;
+                    if (!topic.startsWith(roomTopicPrefix + '/')) return;
                     const decoded = await decryptPayload(message.toString(), currentRoomCode);
-                    if (!decoded || !decoded.state) return;
-                    // Bỏ qua gói tin do chính tab này vừa gửi
-                    if (decoded.senderId === clientSessionId) return;
+                    if (!decoded || decoded.senderId === clientSessionId) return;
 
-                    const { merged, hasRemoteChanges } = mergeStates(roomState, decoded.state);
-                    if (hasRemoteChanges) {
-                        roomState = merged;
-                        saveLocalState();
-                        renderAllUI();
-                        showToast(`Đã nhận dữ liệu mới từ ${decoded.senderDevice || 'thiết bị kia'}!`, 'info');
-                    }
+                    const subTopic = topic.slice(roomTopicPrefix.length + 1);
+                    handleIncomingMessage(subTopic, decoded);
                 });
 
                 mqttClient.on('offline', () => {
                     setConnectionStatus('error', 'Mất kết nối (Kiểm tra mạng)');
                 });
 
-                mqttClient.on('error', (err) => {
-                    console.error('Lỗi MQTT:', err);
-                    if (!isConnected && !failoverTried) {
+                mqttClient.on('error', () => {
+                    if (!isConnected) {
                         clearTimeout(connectTimeoutTimer);
-                        failoverTried = true;
-                        currentBrokerIndex = (currentBrokerIndex + 1) % BROKERS.length;
-                        connectMQTT();
-                    } else if (!isConnected) {
-                        setConnectionStatus('error', 'Mất kết nối (Lỗi máy chủ)');
+                        brokerAttempts++;
+                        if (brokerAttempts < BROKERS.length) {
+                            currentBrokerIndex = (currentBrokerIndex + 1) % BROKERS.length;
+                            connectMQTT();
+                        } else {
+                            setConnectionStatus('error', 'Mất kết nối');
+                        }
                     }
                 });
             } catch (err) {
-                console.error('Lỗi khởi tạo MQTT:', err);
-                setConnectionStatus('error', 'Mất kết nối (Không thể khởi tạo)');
+                setConnectionStatus('error', 'Lỗi khởi tạo kết nối');
             }
         }
 
-        async function publishState(showStatus = true) {
-            saveLocalState();
-            if (!mqttClient || !isConnected || !currentTopic) return;
-            try {
-                const payload = await encryptPayload({
-                    senderId: clientSessionId,
-                    senderDevice: currentDeviceLabel,
-                    sentAt: Date.now(),
-                    state: roomState
-                }, currentRoomCode);
+        function handleIncomingMessage(subTopic, msg) {
+            // Cập nhật thiết bị đang online
+            if (msg.senderId) {
+                const isNewPeer = !onlinePeers.has(msg.senderId);
+                onlinePeers.set(msg.senderId, { device: msg.senderDevice || 'Thiết bị', lastSeen: Date.now() });
+                updateOnlineDevicesUI();
+                if (isNewPeer && subTopic === 'presence' && msg.type === 'hello') {
+                    // Phản hồi trạng thái hiện tại cho thiết bị mới vào phòng
+                    publishTopic('presence', { type: 'heartbeat' }, false);
+                    publishState(false);
+                }
+            }
 
-                mqttClient.publish(currentTopic, payload, { qos: 1, retain: true }, (err) => {
-                    if (err) console.error('Lỗi publish:', err);
-                    else if (showStatus) {
-                        document.getElementById('padSyncStatus').textContent = 'Đã đồng bộ';
-                    }
-                });
-            } catch (e) {
-                console.error('Lỗi mã hóa/gửi:', e);
+            if (subTopic === 'state' && msg.state) {
+                const { merged, hasRemoteChanges } = mergeStates(roomState, msg.state);
+                if (hasRemoteChanges) {
+                    roomState = merged;
+                    saveLocalState();
+                    renderAllTextUI();
+                }
+            } else if (subTopic === 'files') {
+                handleIncomingFileMessage(msg);
             }
         }
 
         window.selectBroker = function(index) {
             if (index === currentBrokerIndex && isConnected) return;
             currentBrokerIndex = index;
-            failoverTried = false;
-            try { localStorage.setItem('quicksync_broker_idx', String(index)); } catch (e) {}
-            showToast(`Đang chuyển sang máy chủ ${BROKERS[index].name}...`, 'info');
+            brokerAttempts = 0;
+            try { localStorage.setItem('quicksync_v3_broker', String(index)); } catch (e) {}
+            showToast(`Đang chuyển sang ${BROKERS[index].name}...`, 'info');
             connectMQTT();
         };
 
         window.manualReconnect = function() {
-            failoverTried = false;
-            showToast('Đang thử kết nối lại...', 'info');
+            brokerAttempts = 0;
+            showToast('Đang kết nối lại...', 'info');
             connectMQTT();
         };
 
         // ==========================================
-        // 6. TAB 1: BẢNG NHÁP TRỰC TIẾP (LIVE PAD)
+        // 6. TAB 1: BẢNG NHÁP (LIVE CLIPBOARD)
         // ==========================================
         const livePadInput = document.getElementById('livePadInput');
 
         livePadInput.addEventListener('input', () => {
-            updatePadCharCount();
+            updatePadCounts();
             isLocalTyping = true;
             document.getElementById('padSyncStatus').textContent = 'Đang đồng bộ...';
 
@@ -812,17 +1063,20 @@
                 renderPadMeta();
                 publishState(true);
                 setTimeout(() => { isLocalTyping = false; }, 250);
-            }, 350);
+            }, 300);
         });
 
-        function updatePadCharCount() {
-            document.getElementById('padCharCount').textContent = `${livePadInput.value.length} ký tự`;
+        function updatePadCounts() {
+            const val = livePadInput.value;
+            const chars = val.length;
+            const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+            document.getElementById('padCounts').textContent = `${chars} ký tự · ${words} từ`;
         }
 
         function renderPadMeta() {
             const el = document.getElementById('padLastUpdated');
             if (roomState.pad.updatedAt) {
-                el.textContent = `Cập nhật: ${formatTime(roomState.pad.updatedAt)} (${roomState.pad.device || 'Thiết bị'})`;
+                el.textContent = `Đồng bộ lúc ${formatTime(roomState.pad.updatedAt)} (${roomState.pad.device || 'Thiết bị'})`;
             } else {
                 el.textContent = 'Chưa có cập nhật';
             }
@@ -832,13 +1086,13 @@
             if (!isLocalTyping && livePadInput.value !== (roomState.pad.content || '')) {
                 livePadInput.value = roomState.pad.content || '';
             }
-            updatePadCharCount();
+            updatePadCounts();
             renderPadMeta();
         }
 
         window.copyLivePad = function() {
             if (!livePadInput.value) return showToast('Bảng nháp đang trống!', 'info');
-            copyToClipboard(livePadInput.value, 'Đã sao chép toàn bộ Bảng nháp!');
+            copyToClipboard(livePadInput.value, 'Đã sao chép Bảng Nháp!');
         };
 
         window.pasteToLivePad = async function() {
@@ -848,9 +1102,9 @@
                     if (!text) return showToast('Bộ nhớ tạm đang trống!', 'info');
                     livePadInput.value = text;
                     livePadInput.dispatchEvent(new Event('input'));
-                    showToast('Đã dán nhanh từ bộ nhớ tạm!');
+                    showToast('Đã dán vào Bảng Nháp!');
                 } else {
-                    showToast('Trình duyệt chặn dán tự động. Hãy bấm Ctrl+V hoặc chạm giữ để dán!', 'info');
+                    showToast('Hãy bấm Ctrl+V hoặc chạm giữ ô nhập để dán!', 'info');
                 }
             } catch (e) {
                 showToast('Hãy bấm Ctrl+V hoặc chạm giữ ô nhập để dán!', 'info');
@@ -860,17 +1114,17 @@
         window.clearLivePad = function() {
             livePadInput.value = '';
             roomState.pad = { content: '', updatedAt: Date.now(), device: currentDeviceLabel };
-            updatePadCharCount();
+            updatePadCounts();
             renderPadMeta();
             publishState(true);
-            showToast('Đã xóa sạch Bảng nháp!');
+            showToast('Đã xóa Bảng Nháp!');
         };
 
         // ==========================================
         // 7. TAB 2: GHI CHÚ & ĐƯỜNG LINK
         // ==========================================
-        window.selectCategory = function(cat) {
-            currentCategory = cat;
+        window.selectNoteCategory = function(cat) {
+            currentNoteCategory = cat;
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 if (btn.dataset.cat === cat) {
                     btn.className = 'cat-btn px-3 py-1 rounded-lg text-xs font-medium transition border bg-indigo-600 text-white border-indigo-600';
@@ -880,27 +1134,25 @@
             });
         };
 
-        window.setFilter = function(filter) {
-            currentFilter = filter;
-            document.querySelectorAll('.filter-btn').forEach(btn => {
+        window.setNoteFilter = function(filter) {
+            currentNoteFilter = filter;
+            document.querySelectorAll('.note-filter-btn').forEach(btn => {
                 if (btn.dataset.filter === filter) {
-                    btn.className = 'filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition shrink-0';
+                    btn.className = 'note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition shrink-0';
                 } else {
-                    btn.className = 'filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0';
+                    btn.className = 'note-filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0';
                 }
             });
-            renderFeed();
+            renderNotes();
         };
 
-        window.addFeedItem = function() {
-            const input = document.getElementById('feedInput');
+        window.addNoteItem = function() {
+            const input = document.getElementById('noteInput');
             const content = input.value.trim();
             if (!content) return showToast('Vui lòng nhập nội dung ghi chú!', 'info');
 
-            let cat = currentCategory;
-            if (cat === 'Chung' && /^https?:\/\/\S+$/i.test(content)) {
-                cat = 'Link';
-            }
+            let cat = currentNoteCategory;
+            if (/^https?:\/\/\S+$/i.test(content)) cat = 'Link';
 
             const now = Date.now();
             roomState.notes.unshift({
@@ -914,18 +1166,18 @@
             });
 
             input.value = '';
-            renderFeed();
+            renderNotes();
             publishState(false);
-            showToast('Đã gửi ghi chú đồng bộ!');
+            showToast('Đã đồng bộ ghi chú!');
         };
 
-        document.getElementById('feedInput').addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') window.addFeedItem();
+        document.getElementById('noteInput').addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') window.addNoteItem();
         });
 
-        window.renderFeed = function() {
-            const container = document.getElementById('feedList');
-            const searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+        window.renderNotes = function() {
+            const container = document.getElementById('notesList');
+            const searchQuery = document.getElementById('noteSearchInput').value.trim().toLowerCase();
 
             const sorted = [...roomState.notes].sort((a, b) => {
                 if (a.pinned && !b.pinned) return -1;
@@ -934,120 +1186,562 @@
             });
 
             const filtered = sorted.filter(item => {
-                const matchFilter = currentFilter === 'Tất cả' || item.category === currentFilter;
+                const matchFilter = currentNoteFilter === 'Tất cả' || item.category === currentNoteFilter;
                 const matchSearch = !searchQuery || (item.content || '').toLowerCase().includes(searchQuery);
                 return matchFilter && matchSearch;
             });
 
-            document.getElementById('feedCountBadge').textContent = `${filtered.length} mục`;
+            document.getElementById('notesCountBadge').textContent = `${filtered.length} mục`;
 
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="text-center py-12 text-slate-400 dark:text-slate-500 text-sm">
-                    ${roomState.notes.length === 0 ? 'Chưa có ghi chú nào trong phòng này. Hãy thử gửi một mục mới!' : 'Không tìm thấy kết quả phù hợp.'}
+                    ${roomState.notes.length === 0 ? 'Chưa có ghi chú nào trong phòng này.' : 'Không tìm thấy kết quả phù hợp.'}
                 </div>`;
                 return;
             }
 
             const catColors = {
-                'Chung': 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
-                'Link': 'bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400',
-                'Code': 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 font-mono',
-                'Quan trọng': 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+                'Công việc': 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
+                'Học tập': 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+                'Cá nhân': 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
+                'Link': 'bg-purple-50 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400'
             };
 
             container.innerHTML = filtered.map(item => {
-                const badgeClass = catColors[item.category] || catColors['Chung'];
-                const isPhone = item.device === 'Điện thoại';
-                const formatted = item.category === 'Code'
-                    ? `<pre class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-950 font-mono text-xs overflow-x-auto">${escapeHtml(item.content || '')}</pre>`
-                    : `<div class="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">${linkifyText(escapeHtml(item.content || ''))}</div>`;
+                const badgeClass = catColors[item.category] || catColors['Công việc'];
+                const urls = (item.content || '').match(/https?:\/\/[^\s]+/g) || [];
+                const quickLinkHtml = urls.length > 0 ? `
+                    <div class="mt-2.5 flex flex-wrap gap-1.5">
+                        ${urls.slice(0, 3).map(u => `
+                            <a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-xs font-medium transition max-w-full">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                <span class="truncate max-w-[220px]">Mở link</span>
+                            </a>
+                        `).join('')}
+                    </div>` : '';
 
                 return `
-                <article class="group p-3.5 rounded-2xl border ${item.pinned ? 'border-indigo-300 dark:border-indigo-500/50 bg-indigo-50/30 dark:bg-indigo-500/5' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'} hover:shadow-sm transition">
+                <article class="p-3.5 rounded-2xl border ${item.pinned ? 'border-indigo-300 dark:border-indigo-500/50 bg-indigo-50/30 dark:bg-indigo-500/5' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'} hover:shadow-sm transition">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <div class="flex items-center flex-wrap gap-1.5">
                             ${item.pinned ? '<span title="Đã ghim">📌</span>' : ''}
-                            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${badgeClass}">${escapeHtml(item.category || 'Chung')}</span>
-                            <span class="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                                ${isPhone ? '📱' : '💻'} ${escapeHtml(item.device || 'Thiết bị')}
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${badgeClass}">${escapeHtml(item.category || 'Công việc')}</span>
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                                ${item.device === 'Điện thoại' ? '📱' : '💻'} ${escapeHtml(item.device || 'Thiết bị')}
                             </span>
                             <span class="text-[11px] text-slate-400">${formatTime(item.createdAt)}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button onclick="copyFeedItem('${item.id}')" title="Sao chép" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition">
+                            <button onclick="copyNoteItem('${item.id}')" title="Sao chép" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                             </button>
-                            <button onclick="togglePinItem('${item.id}')" title="${item.pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}" class="p-1.5 rounded-lg ${item.pinned ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-500/20' : 'text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800'} transition">
+                            <button onclick="togglePinNote('${item.id}')" title="${item.pinned ? 'Bỏ ghim' : 'Ghim'}" class="p-1.5 rounded-lg ${item.pinned ? 'text-indigo-600 bg-indigo-50 dark:bg-indigo-500/20' : 'text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800'} transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
                             </button>
-                            <button onclick="openEditModal('${item.id}')" title="Chỉnh sửa" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition">
+                            <button onclick="openEditModal('note', '${item.id}')" title="Sửa" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                             </button>
-                            <button onclick="deleteFeedItem('${item.id}')" title="Xóa" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition">
+                            <button onclick="deleteNoteItem('${item.id}')" title="Xóa" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                             </button>
                         </div>
                     </div>
-                    ${formatted}
+                    <div class="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">${linkifyText(escapeHtml(item.content || ''))}</div>
+                    ${quickLinkHtml}
                 </article>`;
             }).join('');
         };
 
-        window.copyFeedItem = function(id) {
+        window.copyNoteItem = function(id) {
             const item = roomState.notes.find(n => n.id === id);
             if (item) copyToClipboard(item.content, 'Đã sao chép ghi chú!');
         };
 
-        window.togglePinItem = function(id) {
+        window.togglePinNote = function(id) {
             const item = roomState.notes.find(n => n.id === id);
             if (!item) return;
             item.pinned = !item.pinned;
             item.updatedAt = Date.now();
-            renderFeed();
+            renderNotes();
             publishState(false);
         };
 
-        window.deleteFeedItem = function(id) {
+        window.deleteNoteItem = function(id) {
             roomState.notes = roomState.notes.filter(n => n.id !== id);
             roomState.tombstones[id] = Date.now();
-            renderFeed();
+            renderNotes();
             publishState(false);
             showToast('Đã xóa ghi chú!');
         };
 
-        window.openEditModal = function(id) {
-            const item = roomState.notes.find(n => n.id === id);
-            if (!item) return;
-            editingItemId = id;
-            document.getElementById('editTextarea').value = item.content || '';
-            const modal = document.getElementById('editModal');
+        // ==========================================
+        // 8. TAB 3: CHUYỂN FILE (CHUNKED TRANSFER + INDEXEDDB)
+        // ==========================================
+        const dropZone = document.getElementById('fileDropZone');
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drop-zone-active');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drop-zone-active');
+            });
+        });
+        dropZone.addEventListener('drop', (e) => {
+            const files = Array.from(e.dataTransfer.files || []);
+            if (files.length > 0) queueFilesToSend(files);
+        });
+
+        // Hỗ trợ Ctrl+V dán ảnh chụp màn hình khi đang mở tab Chuyển File
+        document.addEventListener('paste', (e) => {
+            if (activeTab !== 'files') return;
+            const items = Array.from(e.clipboardData?.items || []);
+            const pastedFiles = [];
+            for (const item of items) {
+                if (item.kind === 'file') {
+                    const file = item.getAsFile();
+                    if (file) {
+                        const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+                        const namedFile = new File([file], file.name && file.name !== 'image.png' ? file.name : `anh-chup-${Date.now()}.${ext}`, { type: file.type });
+                        pastedFiles.push(namedFile);
+                    }
+                }
+            }
+            if (pastedFiles.length > 0) {
+                e.preventDefault();
+                queueFilesToSend(pastedFiles);
+                showToast(`Đang gửi ${pastedFiles.length} ảnh vừa dán...`, 'info');
+            }
+        });
+
+        window.handleFileSelect = function(e) {
+            const files = Array.from(e.target.files || []);
+            e.target.value = '';
+            if (files.length > 0) queueFilesToSend(files);
+        };
+
+        async function queueFilesToSend(files) {
+            if (!isConnected) {
+                showToast('Chưa kết nối máy chủ đồng bộ. Vui lòng chờ kết nối lại!', 'error');
+                return;
+            }
+            for (const file of files) {
+                if (file.size > MAX_FILE_SIZE) {
+                    showToast(`File "${file.name}" vượt quá giới hạn 10 MB!`, 'error');
+                    continue;
+                }
+                if (file.size === 0) {
+                    showToast(`File "${file.name}" bị rỗng (0 byte)!`, 'error');
+                    continue;
+                }
+                await sendFileChunked(file);
+            }
+        }
+
+        async function sendFileChunked(file, existingFileId = null) {
+            const fileId = existingFileId || ('f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+            const buffer = await file.arrayBuffer();
+            const uint8 = new Uint8Array(buffer);
+            const totalChunks = Math.ceil(uint8.length / CHUNK_SIZE);
+
+            // Lưu vào danh sách cục bộ nếu là file mới gửi
+            if (!existingFileId) {
+                const record = {
+                    id: fileId,
+                    roomCode: currentRoomCode,
+                    name: file.name,
+                    type: file.type || 'application/octet-stream',
+                    size: file.size,
+                    direction: 'sent',
+                    device: currentDeviceLabel,
+                    createdAt: Date.now(),
+                    blob: new Blob([uint8], { type: file.type || 'application/octet-stream' })
+                };
+                savedFiles.unshift(record);
+                await dbSaveFile(record);
+                renderFilesList();
+            }
+
+            // Chuẩn bị cache các gói để hỗ trợ gửi lại nếu thiết bị nhận báo thiếu gói
+            const chunkStrings = [];
+            for (let i = 0; i < totalChunks; i++) {
+                const slice = uint8.subarray(i * CHUNK_SIZE, Math.min((i + 1) * CHUNK_SIZE, uint8.length));
+                chunkStrings.push(uint8ToBase64(slice));
+            }
+            sentChunksCache.set(fileId, chunkStrings);
+            // Tự giải phóng RAM cache sau 5 phút
+            setTimeout(() => sentChunksCache.delete(fileId), 5 * 60 * 1000);
+
+            activeTransfers.set(fileId, {
+                id: fileId,
+                name: file.name,
+                size: file.size,
+                direction: 'sending',
+                totalChunks,
+                sentCount: 0
+            });
+            renderActiveTransfers();
+
+            // 1. Gửi gói thông tin file (file-meta)
+            await publishTopic('files', {
+                type: 'file-meta',
+                fileId,
+                name: file.name,
+                mimeType: file.type || 'application/octet-stream',
+                size: file.size,
+                totalChunks
+            }, false);
+
+            // 2. Gửi tuần tự từng gói 24KB giãn cách 50ms
+            for (let i = 0; i < totalChunks; i++) {
+                await sleep(CHUNK_DELAY_MS);
+                await publishTopic('files', {
+                    type: 'file-chunk',
+                    fileId,
+                    index: i,
+                    data: chunkStrings[i]
+                }, false);
+
+                const tr = activeTransfers.get(fileId);
+                if (tr) {
+                    tr.sentCount = i + 1;
+                    renderActiveTransfers();
+                }
+            }
+
+            setTimeout(() => {
+                activeTransfers.delete(fileId);
+                renderActiveTransfers();
+                showToast(`Đã gửi xong "${file.name}"!`);
+            }, 600);
+        }
+
+        async function handleIncomingFileMessage(msg) {
+            if (msg.type === 'file-meta') {
+                const { fileId, name, mimeType, size, totalChunks } = msg;
+                if (!fileId || !totalChunks) return;
+                // Tránh nhận trùng file đã có sẵn
+                if (savedFiles.some(f => f.id === fileId)) return;
+
+                activeTransfers.set(fileId, {
+                    id: fileId,
+                    name,
+                    type: mimeType || 'application/octet-stream',
+                    size,
+                    device: msg.senderDevice || 'Thiết bị kia',
+                    direction: 'receiving',
+                    totalChunks,
+                    receivedCount: 0,
+                    chunks: new Array(totalChunks),
+                    retries: 0,
+                    missingTimer: null
+                });
+                renderActiveTransfers();
+                scheduleMissingChunkCheck(fileId);
+
+            } else if (msg.type === 'file-chunk') {
+                const tr = activeTransfers.get(msg.fileId);
+                if (!tr || tr.direction !== 'receiving') return;
+                if (tr.chunks[msg.index] === undefined) {
+                    tr.chunks[msg.index] = msg.data;
+                    tr.receivedCount++;
+                    renderActiveTransfers();
+                }
+
+                if (tr.receivedCount >= tr.totalChunks) {
+                    clearTimeout(tr.missingTimer);
+                    await finalizeReceivedFile(tr);
+                } else {
+                    scheduleMissingChunkCheck(msg.fileId);
+                }
+
+            } else if (msg.type === 'file-request-chunks') {
+                // Thiết bị nhận báo thiếu gói -> gửi lại đúng các gói bị thiếu
+                const cached = sentChunksCache.get(msg.fileId);
+                if (!cached || !Array.isArray(msg.indices)) return;
+                for (const idx of msg.indices) {
+                    if (cached[idx] !== undefined) {
+                        await sleep(CHUNK_DELAY_MS);
+                        await publishTopic('files', {
+                            type: 'file-chunk',
+                            fileId: msg.fileId,
+                            index: idx,
+                            data: cached[idx]
+                        }, false);
+                    }
+                }
+            }
+        }
+
+        function scheduleMissingChunkCheck(fileId) {
+            const tr = activeTransfers.get(fileId);
+            if (!tr) return;
+            clearTimeout(tr.missingTimer);
+            tr.missingTimer = setTimeout(() => {
+                const cur = activeTransfers.get(fileId);
+                if (!cur || cur.receivedCount >= cur.totalChunks) return;
+                if (cur.retries >= 4) {
+                    activeTransfers.delete(fileId);
+                    renderActiveTransfers();
+                    showToast(`Nhận file "${cur.name}" bị gián đoạn. Hãy thử gửi lại!`, 'error');
+                    return;
+                }
+                const missing = [];
+                for (let i = 0; i < cur.totalChunks; i++) {
+                    if (cur.chunks[i] === undefined) missing.push(i);
+                }
+                if (missing.length > 0) {
+                    cur.retries++;
+                    publishTopic('files', {
+                        type: 'file-request-chunks',
+                        fileId,
+                        indices: missing.slice(0, 30)
+                    }, false);
+                    scheduleMissingChunkCheck(fileId);
+                }
+            }, 3000);
+        }
+
+        async function finalizeReceivedFile(tr) {
+            try {
+                const parts = tr.chunks.map(b64 => base64ToUint8(b64));
+                const blob = new Blob(parts, { type: tr.type });
+                const record = {
+                    id: tr.id,
+                    roomCode: currentRoomCode,
+                    name: tr.name,
+                    type: tr.type,
+                    size: tr.size,
+                    direction: 'received',
+                    device: tr.device,
+                    createdAt: Date.now(),
+                    blob
+                };
+                activeTransfers.delete(tr.id);
+                renderActiveTransfers();
+
+                savedFiles.unshift(record);
+                await dbSaveFile(record);
+                renderFilesList();
+
+                if (activeTab !== 'files') {
+                    unreadFilesCount++;
+                    updateFileBadges();
+                }
+                showToast(`Đã nhận file ${tr.name} (${formatBytes(tr.size)})`, 'info');
+            } catch (e) {
+                console.error('Lỗi ghép file:', e);
+                activeTransfers.delete(tr.id);
+                renderActiveTransfers();
+                showToast(`Lỗi khi lưu file "${tr.name}"!`, 'error');
+            }
+        }
+
+        function renderActiveTransfers() {
+            const container = document.getElementById('activeTransfersContainer');
+            if (activeTransfers.size === 0) {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+            container.classList.remove('hidden');
+            container.innerHTML = Array.from(activeTransfers.values()).map(tr => {
+                const done = tr.direction === 'sending' ? tr.sentCount : tr.receivedCount;
+                const pct = Math.min(100, Math.round((done / tr.totalChunks) * 100));
+                const label = tr.direction === 'sending' ? `Đang gửi ${pct}%...` : `Đang nhận ${pct}%...`;
+                const barColor = tr.direction === 'sending' ? 'bg-indigo-600' : 'bg-emerald-500';
+                return `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between text-xs mb-1.5 gap-2">
+                        <span class="font-medium truncate">${escapeHtml(tr.name)}</span>
+                        <span class="font-semibold shrink-0 text-indigo-600 dark:text-indigo-400">${label}</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full ${barColor} rounded-full transition-all duration-150" style="width: ${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function getFileIconInfo(name, mime) {
+            const ext = (name.split('.').pop() || '').toLowerCase();
+            if (mime.startsWith('image/') || ['png','jpg','jpeg','gif','webp','bmp'].includes(ext)) return { label: 'IMG', bg: 'bg-pink-100 text-pink-600 dark:bg-pink-500/20 dark:text-pink-400' };
+            if (ext === 'pdf') return { label: 'PDF', bg: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400' };
+            if (['doc','docx'].includes(ext)) return { label: 'DOC', bg: 'bg-blue-100 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400' };
+            if (['xls','xlsx','csv'].includes(ext)) return { label: 'XLS', bg: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400' };
+            if (['zip','rar','7z','tar','gz'].includes(ext)) return { label: 'ZIP', bg: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400' };
+            if (mime.startsWith('video/') || ['mp4','mov','mkv','webm'].includes(ext)) return { label: 'VID', bg: 'bg-purple-100 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400' };
+            if (mime.startsWith('audio/') || ['mp3','wav','m4a','ogg'].includes(ext)) return { label: 'MP3', bg: 'bg-cyan-100 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-400' };
+            return { label: ext.slice(0, 4).toUpperCase() || 'FILE', bg: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300' };
+        }
+
+        const objectUrlCache = new Map();
+        function getFileObjectUrl(fileRecord) {
+            if (!objectUrlCache.has(fileRecord.id)) {
+                objectUrlCache.set(fileRecord.id, URL.createObjectURL(fileRecord.blob));
+            }
+            return objectUrlCache.get(fileRecord.id);
+        }
+
+        function renderFilesList() {
+            const container = document.getElementById('filesList');
+            const clearBtn = document.getElementById('clearAllFilesBtn');
+            document.getElementById('filesCountBadge').textContent = `${savedFiles.length} file`;
+
+            if (savedFiles.length === 0) {
+                clearBtn.classList.add('hidden');
+                container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 dark:text-slate-500 text-sm">Chưa có file nào được gửi hoặc nhận trong phòng này.</div>`;
+                return;
+            }
+            clearBtn.classList.remove('hidden');
+
+            container.innerHTML = savedFiles.map(f => {
+                const isImg = (f.type || '').startsWith('image/');
+                const iconInfo = getFileIconInfo(f.name, f.type || '');
+                const url = getFileObjectUrl(f);
+                const dirBadge = f.direction === 'sent'
+                    ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">Đã gửi</span>'
+                    : '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Đã nhận</span>';
+
+                const thumbHtml = isImg
+                    ? `<img src="${url}" alt="${escapeHtml(f.name)}" onclick="openLightbox('${f.id}')" class="w-14 h-14 rounded-xl object-cover cursor-pointer border border-slate-200 dark:border-slate-700 shrink-0 hover:opacity-90 transition">`
+                    : `<div class="w-14 h-14 rounded-xl ${iconInfo.bg} flex items-center justify-center font-bold text-xs shrink-0">${escapeHtml(iconInfo.label)}</div>`;
+
+                return `
+                <div class="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex flex-col justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                        ${thumbHtml}
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium text-sm text-slate-800 dark:text-slate-100 truncate" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</p>
+                            <div class="flex items-center flex-wrap gap-1.5 mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                ${dirBadge}
+                                <span>${formatBytes(f.size)}</span>
+                                <span>·</span>
+                                <span>${formatTime(f.createdAt)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                        <button onclick="downloadSavedFile('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition active:scale-95">
+                            Tải về
+                        </button>
+                        <button onclick="resendSavedFile('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition active:scale-95">
+                            Gửi lại
+                        </button>
+                        <button onclick="deleteSavedFile('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium transition active:scale-95">
+                            Xóa
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        window.downloadSavedFile = function(id) {
+            const f = savedFiles.find(x => x.id === id);
+            if (!f) return;
+            const url = getFileObjectUrl(f);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = f.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        };
+
+        window.resendSavedFile = async function(id) {
+            const f = savedFiles.find(x => x.id === id);
+            if (!f) return;
+            if (!isConnected) return showToast('Chưa kết nối máy chủ!', 'error');
+            const fileObj = new File([f.blob], f.name, { type: f.type });
+            await sendFileChunked(fileObj, 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        };
+
+        window.deleteSavedFile = async function(id) {
+            savedFiles = savedFiles.filter(x => x.id !== id);
+            if (objectUrlCache.has(id)) {
+                URL.revokeObjectURL(objectUrlCache.get(id));
+                objectUrlCache.delete(id);
+            }
+            await dbDeleteFile(id);
+            renderFilesList();
+            showToast('Đã xóa file!');
+        };
+
+        window.confirmClearAllFiles = function() {
+            const modal = document.getElementById('confirmModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         };
+        window.closeConfirmModal = function() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+        window.executeClearAllFiles = async function() {
+            closeConfirmModal();
+            savedFiles.forEach(f => {
+                if (objectUrlCache.has(f.id)) {
+                    URL.revokeObjectURL(objectUrlCache.get(f.id));
+                    objectUrlCache.delete(f.id);
+                }
+            });
+            savedFiles = [];
+            await dbClearRoomFiles(currentRoomCode);
+            renderFilesList();
+            showToast('Đã xóa toàn bộ lịch sử file!');
+        };
 
-        window.closeEditModal = function() {
-            editingItemId = null;
-            const modal = document.getElementById('editModal');
+        // Lightbox xem ảnh
+        window.openLightbox = function(id) {
+            const f = savedFiles.find(x => x.id === id);
+            if (!f) return;
+            document.getElementById('lightboxTitle').textContent = `${f.name} (${formatBytes(f.size)})`;
+            document.getElementById('lightboxImg').src = getFileObjectUrl(f);
+            document.getElementById('lightboxDownloadBtn').onclick = () => downloadSavedFile(id);
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+        window.closeLightbox = function() {
+            const modal = document.getElementById('lightboxModal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         };
 
-        window.saveEditItem = function() {
-            const item = roomState.notes.find(n => n.id === editingItemId);
-            if (!item) return;
-            const newContent = document.getElementById('editTextarea').value.trim();
-            if (!newContent) return showToast('Nội dung không được để trống!', 'info');
-            item.content = newContent;
-            item.updatedAt = Date.now();
-            closeEditModal();
-            renderFeed();
-            publishState(false);
-            showToast('Đã lưu chỉnh sửa!');
-        };
+        function updateFileBadges() {
+            const desk = document.getElementById('deskFileBadge');
+            const mob = document.getElementById('mobFileBadge');
+            if (unreadFilesCount > 0) {
+                desk.textContent = unreadFilesCount;
+                mob.textContent = unreadFilesCount;
+                desk.classList.remove('hidden');
+                mob.classList.remove('hidden');
+            } else {
+                desk.classList.add('hidden');
+                mob.classList.add('hidden');
+            }
+        }
 
         // ==========================================
-        // 8. TAB 3: VIỆC CẦN LÀM (CHECKLIST)
+        // 9. TAB 4: VIỆC CẦN LÀM (CHECKLIST)
         // ==========================================
+        window.setTodoFilter = function(filter) {
+            currentTodoFilter = filter;
+            document.querySelectorAll('.todo-filter-btn').forEach(btn => {
+                if (btn.dataset.tfilter === filter) {
+                    btn.className = 'todo-filter-btn px-3 py-1 rounded-lg text-xs font-medium bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition';
+                } else {
+                    btn.className = 'todo-filter-btn px-3 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+                }
+            });
+            renderTodos();
+        };
+
         window.addTodo = function(e) {
             e.preventDefault();
             const input = document.getElementById('todoInput');
@@ -1084,13 +1778,11 @@
 
         window.clearCompletedTodos = function() {
             const now = Date.now();
-            roomState.todos.forEach(t => {
-                if (t.completed) roomState.tombstones[t.id] = now;
-            });
+            roomState.todos.forEach(t => { if (t.completed) roomState.tombstones[t.id] = now; });
             roomState.todos = roomState.todos.filter(t => !t.completed);
             renderTodos();
             publishState(false);
-            showToast('Đã xóa các công việc hoàn thành!');
+            showToast('Đã xóa các mục đã hoàn thành!');
         };
 
         function renderTodos() {
@@ -1106,38 +1798,122 @@
             if (doneCount > 0) clearBtn.classList.remove('hidden');
             else clearBtn.classList.add('hidden');
 
-            if (total === 0) {
-                container.innerHTML = `<div class="text-center py-6 text-slate-400 dark:text-slate-500 text-sm">Chưa có công việc nào.</div>`;
-                return;
-            }
-
-            const sorted = [...roomState.todos].sort((a, b) => {
+            const filtered = roomState.todos.filter(t => {
+                if (currentTodoFilter === 'active') return !t.completed;
+                if (currentTodoFilter === 'done') return t.completed;
+                return true;
+            }).sort((a, b) => {
                 if (a.completed !== b.completed) return a.completed ? 1 : -1;
                 return (b.createdAt || 0) - (a.createdAt || 0);
             });
 
-            container.innerHTML = sorted.map(todo => `
-                <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800/80 group">
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-center py-10 text-slate-400 dark:text-slate-500 text-sm">Không có công việc nào trong mục này.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(todo => `
+                <div class="flex items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800/80 group">
                     <label class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
                         <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTodo('${todo.id}')" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer shrink-0">
                         <span class="text-sm break-words ${todo.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200'}">${escapeHtml(todo.text || '')}</span>
                     </label>
-                    <button onclick="deleteTodo('${todo.id}')" class="p-1 text-slate-400 hover:text-rose-500 opacity-80 sm:opacity-0 group-hover:opacity-100 transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openEditModal('todo', '${todo.id}')" title="Sửa" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button onclick="deleteTodo('${todo.id}')" title="Xóa" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
                 </div>
             `).join('');
         }
 
-        function renderAllUI() {
-            renderPad();
-            renderFeed();
-            renderTodos();
-        }
+        // ==========================================
+        // 10. MODAL CHỈNH SỬA CHUNG (NOTE & TODO)
+        // ==========================================
+        window.openEditModal = function(type, id) {
+            editContext = { type, id };
+            const titleEl = document.getElementById('editModalTitle');
+            const textarea = document.getElementById('editTextarea');
+            if (type === 'note') {
+                const item = roomState.notes.find(n => n.id === id);
+                if (!item) return;
+                titleEl.textContent = 'Chỉnh sửa ghi chú';
+                textarea.value = item.content || '';
+            } else {
+                const item = roomState.todos.find(t => t.id === id);
+                if (!item) return;
+                titleEl.textContent = 'Chỉnh sửa công việc';
+                textarea.value = item.text || '';
+            }
+            const modal = document.getElementById('editModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeEditModal = function() {
+            editContext = null;
+            const modal = document.getElementById('editModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.saveEditItem = function() {
+            if (!editContext) return;
+            const val = document.getElementById('editTextarea').value.trim();
+            if (!val) return showToast('Nội dung không được để trống!', 'info');
+
+            if (editContext.type === 'note') {
+                const item = roomState.notes.find(n => n.id === editContext.id);
+                if (item) {
+                    item.content = val;
+                    item.updatedAt = Date.now();
+                    renderNotes();
+                }
+            } else {
+                const item = roomState.todos.find(t => t.id === editContext.id);
+                if (item) {
+                    item.text = val;
+                    item.updatedAt = Date.now();
+                    renderTodos();
+                }
+            }
+            closeEditModal();
+            publishState(false);
+            showToast('Đã lưu thay đổi!');
+        };
 
         // ==========================================
-        // 9. CỬA SỔ PHÒNG, QR CODE & CHUYỂN PHÒNG
+        // 11. ĐIỀU HƯỚNG 4 TAB, MODAL PHÒNG & TIỆN ÍCH
         // ==========================================
+        window.switchTab = function(tabName) {
+            activeTab = tabName;
+            if (tabName === 'files') {
+                unreadFilesCount = 0;
+                updateFileBadges();
+            }
+
+            ['pad', 'notes', 'files', 'todos'].forEach(t => {
+                const panel = document.getElementById(`panel-${t}`);
+                const deskBtn = document.getElementById(`desk-tab-${t}`);
+                const mobBtn = document.getElementById(`mob-tab-${t}`);
+
+                if (t === tabName) {
+                    panel.classList.remove('hidden');
+                    panel.classList.add('flex');
+                    deskBtn.className = 'desk-tab-btn relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 transition';
+                    mobBtn.className = 'mob-tab-btn relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-indigo-600 dark:text-indigo-400 transition';
+                } else {
+                    panel.classList.add('hidden');
+                    panel.classList.remove('flex');
+                    deskBtn.className = 'desk-tab-btn relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+                    mobBtn.className = 'mob-tab-btn relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-slate-500 dark:text-slate-400 transition';
+                }
+            });
+        };
+
         window.openConnectModal = function() {
             const modal = document.getElementById('connectModal');
             modal.classList.remove('hidden');
@@ -1175,13 +1951,8 @@
             }
         }
 
-        window.copyRoomCode = function() {
-            copyToClipboard(currentRoomCode, `Đã sao chép Mã Phòng: ${currentRoomCode}`);
-        };
-
-        window.copyRoomLink = function() {
-            copyToClipboard(getShareUrl(), 'Đã sao chép link vào nhanh!');
-        };
+        window.copyRoomCode = () => copyToClipboard(currentRoomCode, `Đã sao chép Mã Phòng: ${currentRoomCode}`);
+        window.copyRoomLink = () => copyToClipboard(getShareUrl(), 'Đã sao chép đường link vào nhanh!');
 
         window.generateAndSwitchRoom = function() {
             const newCode = generateRandomRoomCode();
@@ -1201,36 +1972,23 @@
             showToast(`Đã tham gia phòng: ${code}`);
         };
 
-        function switchRoom(newCode) {
+        async function switchRoom(newCode) {
             currentRoomCode = newCode;
             saveRoomCodeLocally(newCode);
             updateRoomUI();
             roomState = loadLocalState(currentRoomCode);
-            renderAllUI();
-            failoverTried = false;
+            renderAllTextUI();
+            savedFiles = await dbLoadRoomFiles(currentRoomCode);
+            renderFilesList();
+            brokerAttempts = 0;
             connectMQTT();
         }
 
-        // ==========================================
-        // 10. TIỆN ÍCH GIAO DIỆN (TABS, THEME, COPY, TOAST)
-        // ==========================================
-        window.switchMobileTab = function(tabName) {
-            ['pad', 'feed', 'todos'].forEach(t => {
-                const el = document.getElementById(`tab-${t}`);
-                const nav = document.getElementById(`nav-${t}`);
-                if (t === tabName) {
-                    el.classList.remove('hidden');
-                    el.classList.add('flex');
-                    nav.classList.remove('text-slate-500', 'dark:text-slate-400');
-                    nav.classList.add('text-indigo-600', 'dark:text-indigo-400');
-                } else {
-                    el.classList.add('hidden');
-                    el.classList.remove('flex');
-                    nav.classList.add('text-slate-500', 'dark:text-slate-400');
-                    nav.classList.remove('text-indigo-600', 'dark:text-indigo-400');
-                }
-            });
-        };
+        function renderAllTextUI() {
+            renderPad();
+            renderNotes();
+            renderTodos();
+        }
 
         function initTheme() {
             let savedTheme = null;
@@ -1279,11 +2037,11 @@
             setTimeout(() => {
                 toast.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 2500);
+            }, 2600);
         }
 
         function escapeHtml(str) {
-            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         }
 
         function linkifyText(text) {
@@ -1297,19 +2055,37 @@
             return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
         }
 
-        // ==========================================
-        // 11. KHỞI CHẠY ỨNG DỤNG
-        // ==========================================
-        initTheme();
-        try {
-            const savedBroker = parseInt(localStorage.getItem('quicksync_broker_idx'), 10);
-            if (savedBroker === 0 || savedBroker === 1) currentBrokerIndex = savedBroker;
-        } catch (e) {}
+        function formatBytes(bytes) {
+            if (!bytes) return '0 B';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
 
-        initRoomCode();
-        roomState = loadLocalState(currentRoomCode);
-        renderAllUI();
-        connectMQTT();
+        function sleep(ms) {
+            return new Promise(r => setTimeout(r, ms));
+        }
+
+        // ==========================================
+        // 12. KHỞI CHẠY ỨNG DỤNG
+        // ==========================================
+        (async function initApp() {
+            initTheme();
+            try {
+                const savedBroker = parseInt(localStorage.getItem('quicksync_v3_broker'), 10);
+                if (savedBroker >= 0 && savedBroker < BROKERS.length) currentBrokerIndex = savedBroker;
+            } catch (e) {}
+
+            initRoomCode();
+            switchTab('pad');
+            roomState = loadLocalState(currentRoomCode);
+            renderAllTextUI();
+
+            savedFiles = await dbLoadRoomFiles(currentRoomCode);
+            renderFilesList();
+
+            connectMQTT();
+        })();
     </script>
 </body>
 </html>
